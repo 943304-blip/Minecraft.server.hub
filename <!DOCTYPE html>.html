@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minecraft Server Hub</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #1e1e1e;
+      color: #f1f1f1;
+      margin: 0;
+      padding: 0;
+    }
+
+    header {
+      background-color: #222;
+      padding: 1em;
+      text-align: center;
+      position: relative;
+    }
+
+    header h1 {
+      color: #00ff88;
+      margin: 0;
+    }
+
+    nav {
+      background-color: #2a2a2a;
+      display: flex;
+      justify-content: center;
+      gap: 1.5em;
+      padding: 0.5em;
+    }
+
+    nav a {
+      color: #00ff88;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    nav a:hover {
+      text-decoration: underline;
+    }
+
+    main {
+      max-width: 700px;
+      margin: 2em auto;
+      background: #2a2a2a;
+      padding: 2em;
+      border-radius: 8px;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5em;
+    }
+
+    input, textarea, button {
+      padding: 0.6em;
+      border: none;
+      border-radius: 4px;
+    }
+
+    input, textarea {
+      background-color: #3a3a3a;
+      color: #fff;
+    }
+
+    button {
+      background-color: #00ff88;
+      color: #000;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    button:hover {
+      background-color: #00d874;
+    }
+
+    .server {
+      background: #333;
+      padding: 0.8em;
+      margin: 0.5em 0;
+      border-radius: 6px;
+    }
+
+    .server a {
+      color: #00ff88;
+      text-decoration: none;
+    }
+
+    .server a:hover {
+      text-decoration: underline;
+    }
+
+    #logoutBtn {
+      position: absolute;
+      right: 1em;
+      top: 1em;
+      background-color: #ff5555;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Minecraft Server Hub</h1>
+    <button id="logoutBtn" class="hidden">Log Out</button>
+  </header>
+
+  <nav id="navBar" class="hidden">
+    <a href="#" id="homeLink">Home</a>
+    <a href="#" id="profileLink">Profile</a>
+    <a href="#" id="publicLink">Public Servers</a>
+  </nav>
+
+  <main>
+    <!-- LOGIN FORM -->
+    <section id="loginSection">
+      <h2>Sign In</h2>
+      <form id="loginForm">
+        <input type="text" id="username" placeholder="Username" required />
+        <input type="password" id="password" placeholder="Password" required />
+        <button type="submit">Login</button>
+      </form>
+      <p>New here? <a href="#" id="registerLink">Create an account</a></p>
+    </section>
+
+    <!-- REGISTER FORM -->
+    <section id="registerSection" class="hidden">
+      <h2>Create Account</h2>
+      <form id="registerForm">
+        <input type="text" id="newUsername" placeholder="Username" required />
+        <input type="password" id="newPassword" placeholder="Password" required />
+        <button type="submit">Register</button>
+      </form>
+      <p><a href="#" id="backToLogin">Back to login</a></p>
+    </section>
+
+    <!-- SERVER LIST -->
+    <section id="serverSection" class="hidden">
+      <h2>Your Servers</h2>
+      <div id="serverList"></div>
+
+      <h3>Add Your Server</h3>
+      <form id="serverForm">
+        <input type="text" id="serverName" placeholder="Server Name" required />
+        <input type="text" id="serverAddress" placeholder="Server Address (e.g. play.example.com)" required />
+        <button type="submit">Add Server</button>
+      </form>
+    </section>
+
+    <!-- PROFILE PAGE -->
+    <section id="profileSection" class="hidden">
+      <h2>Your Profile</h2>
+      <p><strong>Username:</strong> <span id="profileUsername"></span></p>
+      <form id="bioForm">
+        <textarea id="bioText" rows="4" placeholder="Write your bio..."></textarea>
+        <button type="submit">Save Bio</button>
+      </form>
+      <div id="bioDisplay" style="margin-top:1em;"></div>
+    </section>
+
+    <!-- PUBLIC SERVERS -->
+    <section id="publicSection" class="hidden">
+      <h2>Public Server Listings</h2>
+      <div id="publicList"></div>
+    </section>
+  </main>
+
+  <script>
+    const USERS_KEY = 'mc_users';
+    const SERVERS_KEY = 'mc_servers';
+    const ACTIVE_USER_KEY = 'mc_active_user';
+
+    const loginSection = document.getElementById('loginSection');
+    const registerSection = document.getElementById('registerSection');
+    const serverSection = document.getElementById('serverSection');
+    const profileSection = document.getElementById('profileSection');
+    const publicSection = document.getElementById('publicSection');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const navBar = document.getElementById('navBar');
+    const serverList = document.getElementById('serverList');
+    const publicList = document.getElementById('publicList');
+    const profileUsername = document.getElementById('profileUsername');
+    const bioText = document.getElementById('bioText');
+    const bioDisplay = document.getElementById('bioDisplay');
+
+    function getUsers() {
+      return JSON.parse(localStorage.getItem(USERS_KEY)) || [];
+    }
+
+    function getServers() {
+      return JSON.parse(localStorage.getItem(SERVERS_KEY)) || [];
+    }
+
+    function saveServers(servers) {
+      localStorage.setItem(SERVERS_KEY, JSON.stringify(servers));
+    }
+
+    function saveUsers(users) {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    }
+
+    function showSection(section) {
+      [loginSection, registerSection, serverSection, profileSection, publicSection].forEach(s => s.classList.add('hidden'));
+      section.classList.remove('hidden');
+    }
+
+    function renderServers() {
+      const servers = getServers();
+      const activeUser = localStorage.getItem(ACTIVE_USER_KEY);
+      serverList.innerHTML = '';
+      servers.filter(srv => srv.user === activeUser).forEach(srv => {
+        const div = document.createElement('div');
+        div.className = 'server';
+        div.innerHTML = `<strong>${srv.name}</strong><br>Address: <a href="minecraft://${srv.address}">${srv.address}</a>`;
+        serverList.appendChild(div);
+      });
+    }
+
+    function renderPublicServers() {
+      const servers = getServers();
+      publicList.innerHTML = '';
+      if (servers.length === 0) {
+        publicList.innerHTML = '<p>No servers added yet.</p>';
+      } else {
+        servers.forEach(srv => {
+          const div = document.createElement('div');
+          div.className = 'server';
+          div.innerHTML = `<strong>${srv.name}</strong><br>Address: <a href="minecraft://${srv.address}">${srv.address}</a><br>By: ${srv.user}`;
+          publicList.appendChild(div);
+        });
+      }
+    }
+
+    function loadProfile() {
+      const activeUser = localStorage.getItem(ACTIVE_USER_KEY);
+      const users = getUsers();
+      const user = users.find(u => u.username === activeUser);
+      profileUsername.textContent = activeUser;
+      bioText.value = user.bio || '';
+      bioDisplay.innerHTML = user.bio ? `<p><em>${user.bio}</em></p>` : '<p>No bio yet.</p>';
+    }
+
+    function checkLogin() {
+      const activeUser = localStorage.getItem(ACTIVE_USER_KEY);
+      if (activeUser) {
+        showSection(serverSection);
+        logoutBtn.classList.remove('hidden');
+        navBar.classList.remove('hidden');
+        renderServers();
+      } else {
+        showSection(loginSection);
+        logoutBtn.classList.add('hidden');
+        navBar.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+      const users = getUsers();
+      const user = users.find(u => u.username === username && u.password === password);
+      if (user) {
+        localStorage.setItem(ACTIVE_USER_KEY, username);
+        checkLogin();
+      } else {
+        alert('Invalid login.');
+      }
+    });
+
+    document.getElementById('registerLink').addEventListener('click', e => {
+      e.preventDefault();
+      showSection(registerSection);
+    });
+
+    document.getElementById('backToLogin').addEventListener('click', e => {
+      e.preventDefault();
+      showSection(loginSection);
+    });
+
+    document.getElementById('registerForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const username = document.getElementById('newUsername').value;
+      const password = document.getElementById('newPassword').value;
+      const users = getUsers();
+      if (users.find(u => u.username === username)) {
+        alert('Username already exists.');
+        return;
+      }
+      users.push({ username, password, bio: '' });
+      saveUsers(users);
+      alert('Account created! You can now log in.');
+      showSection(loginSection);
+    });
+
+    document.getElementById('serverForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('serverName').value;
+      const address = document.getElementById('serverAddress').value;
+      const activeUser = localStorage.getItem(ACTIVE_USER_KEY);
+      const servers = getServers();
+      servers.push({ name, address, user: activeUser });
+      saveServers(servers);
+      renderServers();
+      e.target.reset();
+    });
+
+    document.getElementById('bioForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const bio = bioText.value.trim();
+      const activeUser = localStorage.getItem(ACTIVE_USER_KEY);
+      const users = getUsers();
+      const user = users.find(u => u.username === activeUser);
+      if (user) {
+        user.bio = bio;
+        saveUsers(users);
+        bioDisplay.innerHTML = bio ? `<p><em>${bio}</em></p>` : '<p>No bio yet.</p>';
+      }
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      localStorage.removeItem(ACTIVE_USER_KEY);
+      checkLogin();
+    });
+
+    // NAVIGATION LINKS
+    document.getElementById('homeLink').addEventListener('click', e => { e.preventDefault(); showSection(serverSection); renderServers(); });
+    document.getElementById('profileLink').addEventListener('click', e => { e.preventDefault(); showSection(profileSection); loadProfile(); });
+    document.getElementById('publicLink').addEventListener('click', e => { e.preventDefault(); showSection(publicSection); renderPublicServers(); });
+
+    // INIT
+    checkLogin();
+  </script>
+</body>
+</html>
